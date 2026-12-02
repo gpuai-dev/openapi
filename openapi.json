@@ -7944,7 +7944,7 @@
               "schema": {
                 "properties": {
                   "amount_cents": {
-                    "description": "Amount in USD cents. Minimum 500 ($5.00).",
+                    "description": "Amount in USD cents. Minimum 2500 ($25.00).",
                     "example": 5000,
                     "format": "int64",
                     "type": "integer"
@@ -7982,7 +7982,7 @@
                 }
               }
             },
-            "description": "`validation-error` — amount below $5.00. `idempotency-key-required` — no Idempotency-Key header."
+            "description": "`validation-error` — amount below $25.00. `idempotency-key-required` — no Idempotency-Key header."
           },
           "402": {
             "content": {
@@ -8057,7 +8057,7 @@
               "schema": {
                 "properties": {
                   "amount_cents": {
-                    "description": "Amount in USD cents. Minimum 500 ($5.00).",
+                    "description": "Amount in USD cents. Minimum 2500 ($25.00).",
                     "example": 5000,
                     "format": "int64",
                     "type": "integer"
@@ -8091,7 +8091,7 @@
                 }
               }
             },
-            "description": "`validation-error` — amount below $5.00."
+            "description": "`validation-error` — amount below $25.00."
           },
           "403": {
             "content": {
@@ -8185,7 +8185,7 @@
               "schema": {
                 "properties": {
                   "amount_cents": {
-                    "description": "Amount to deposit in USD cents. Must be at least the configured minimum (500 = $5.00 by default).\n",
+                    "description": "Amount to deposit in USD cents. Must be at least the configured minimum (2500 = $25.00 by default).\n",
                     "type": "integer"
                   },
                   "asset": {
