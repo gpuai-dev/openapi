@@ -5311,17 +5311,18 @@
             "type": "integer"
           },
           "message": {
-            "description": "The line to show the user, e.g. \"Your first jobs are free, up to $10.\" Omitted when not eligible.",
+            "description": "The line to show the user, e.g. \"Your first jobs are free, up to $10.\" For `deposit_required` it says what to deposit. Omitted otherwise when not eligible.",
             "type": "string"
           },
           "reason": {
-            "description": "Why the organization is not eligible. Omitted when eligible.",
+            "description": "Why the organization is not eligible. Omitted when eligible. `deposit_required` means it has not yet paid the deployment's minimum deposit.",
             "enum": [
               "used",
               "existing_user",
               "internal",
               "frozen",
-              "linked_account"
+              "linked_account",
+              "deposit_required"
             ],
             "type": "string"
           },
@@ -6358,17 +6359,18 @@
             "type": "boolean"
           },
           "message": {
-            "description": "The line to show the user, e.g. \"Your first Ray clusters are free, up to $10.\" Omitted when not eligible.",
+            "description": "The line to show the user, e.g. \"Your first Ray clusters are free, up to $10.\" For `deposit_required` it says what to deposit. Omitted otherwise when not eligible.",
             "type": "string"
           },
           "reason": {
-            "description": "Why the organization is not eligible. Omitted when eligible.",
+            "description": "Why the organization is not eligible. Omitted when eligible. `deposit_required` means it has not yet paid the deployment's minimum deposit.",
             "enum": [
               "used",
               "existing_user",
               "internal",
               "frozen",
-              "linked_account"
+              "linked_account",
+              "deposit_required"
             ],
             "type": "string"
           },
