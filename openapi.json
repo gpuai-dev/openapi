@@ -2502,6 +2502,10 @@
           "idle_timeout": {
             "type": "integer"
           },
+          "in_flight": {
+            "description": "Requests in flight or waiting for a machine when the autoscaler last looked, a few seconds ago at most.",
+            "type": "integer"
+          },
           "last_error": {
             "description": "Why the latest machine failed to start, until one becomes ready.",
             "type": [
@@ -2581,6 +2585,7 @@
           "max_price_per_hour",
           "hf_token_secret",
           "replicas",
+          "in_flight",
           "request_count",
           "last_request_at",
           "last_error",
@@ -2600,7 +2605,7 @@
             "type": "string"
           },
           "idle_timeout": {
-            "description": "Seconds without a request before a machine is released. Default 300.",
+            "description": "Seconds traffic must stay lower before machines are removed, and without a request before the last one is released. Default 300.",
             "maximum": 86400,
             "minimum": 60,
             "type": "integer"
@@ -2696,6 +2701,7 @@
             "enum": [
               "launching",
               "ready",
+              "draining",
               "terminating",
               "terminated"
             ],
@@ -2730,7 +2736,16 @@
       },
       "EndpointReplicaCounts": {
         "properties": {
+          "desired": {
+            "description": "How many machines the autoscaler is scaling to.",
+            "type": "integer"
+          },
+          "draining": {
+            "description": "Machines being removed. They take no new requests and are released when their requests finish.",
+            "type": "integer"
+          },
           "ready": {
+            "description": "Machines serving, draining ones included.",
             "type": "integer"
           },
           "starting": {
@@ -2739,8 +2754,44 @@
         },
         "required": [
           "starting",
-          "ready"
+          "ready",
+          "draining",
+          "desired"
         ],
+        "type": "object"
+      },
+      "EndpointUpdate": {
+        "properties": {
+          "idle_timeout": {
+            "description": "Seconds traffic must stay lower before machines are removed, and without a request before the last one is released.",
+            "maximum": 86400,
+            "minimum": 60,
+            "type": "integer"
+          },
+          "max_price_per_hour": {
+            "description": "Highest hourly price for a machine. null removes the cap.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_replicas": {
+            "description": "Most machines the endpoint scales out to.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "min_replicas": {
+            "description": "Machines kept running even with no requests.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "target_concurrency": {
+            "description": "Requests in flight per machine before another starts.",
+            "maximum": 256,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "Environments": {
@@ -3569,6 +3620,98 @@
           "max_concurrency",
           "secrets",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "GPUMetrics": {
+        "description": "GPU Observability for one job or cluster: one chart per metric, one series per GPU.",
+        "properties": {
+          "charts": {
+            "items": {
+              "properties": {
+                "name": {
+                  "enum": [
+                    "utilization",
+                    "memory_used",
+                    "memory_total",
+                    "power",
+                    "temperature"
+                  ],
+                  "type": "string"
+                },
+                "series": {
+                  "items": {
+                    "properties": {
+                      "gpu": {
+                        "description": "The GPU's index on the machine.",
+                        "type": "string"
+                      },
+                      "machine": {
+                        "description": "The instance id (jobs) or Kubernetes node name (clusters).",
+                        "type": "string"
+                      },
+                      "model": {
+                        "type": "string"
+                      },
+                      "points": {
+                        "description": "[unix seconds, value] pairs.",
+                        "items": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "maxItems": 2,
+                          "minItems": 2,
+                          "type": "array"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "machine",
+                      "gpu",
+                      "points"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unit": {
+                  "description": "percent, MiB, W, or C",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "title",
+                "unit",
+                "series"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "description": "False on a deployment without GPU Observability; nothing else is set then.",
+            "type": "boolean"
+          },
+          "end": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "step_seconds": {
+            "description": "Seconds between points.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled"
         ],
         "type": "object"
       },
@@ -8971,6 +9114,87 @@
         ]
       }
     },
+    "/clusters/{id}/gpu-metrics": {
+      "get": {
+        "description": "Utilization, memory, power, and temperature of every GPU of the cluster's machines, from NVIDIA DCGM Exporter (one reading every 15 seconds, kept in Prometheus for 150 days), at most 300 points per GPU. Machines are named by their Kubernetes node (node-0 is the head). `enabled` is false on a deployment without GPU Observability. Requires the `instances:read` scope.\n",
+        "operationId": "getClusterGPUMetrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GPUMetrics"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or not owned by the caller's organization."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The range is not valid."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Metrics could not be read right now."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Read the GPU metrics of a cluster",
+        "tags": [
+          "Clusters"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The cluster's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "description": "How far back to look, 1m to 31d (default 1h).",
+          "in": "query",
+          "name": "range",
+          "required": false,
+          "schema": {
+            "example": "1h",
+            "type": "string"
+          }
+        }
+      ],
+      "x-dark-launch": true
+    },
     "/clusters/{id}/kubeconfig": {
       "get": {
         "description": "A kubeconfig whose server is the cluster's Kubernetes API through GPU.ai and whose token is the API key of this request. Requires the `instances:read` scope; kubectl itself needs `instances:write`. The console's download carries a short-lived credential instead (a `gpuai_kc_` token valid for 8 hours, for this cluster and the signed-in user only), which the Kubernetes route accepts in place of an API key. 404 for an unknown or deleted cluster.",
@@ -10038,7 +10262,52 @@
             "type": "string"
           }
         }
-      ]
+      ],
+      "patch": {
+        "description": "Changes min_replicas, max_replicas, idle_timeout, target_concurrency, or max_price_per_hour. Omitted fields keep their value. The autoscaler applies the change within seconds: a higher min_replicas starts machines, and a lower max_replicas drains the extra ones. A new max_price_per_hour applies to machines started after the change. Requires the `functions:write` scope.",
+        "operationId": "updateEndpoint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Endpoint"
+                }
+              }
+            },
+            "description": "The endpoint with its new settings."
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Change a model endpoint's autoscaling settings",
+        "tags": [
+          "Endpoints"
+        ]
+      }
     },
     "/endpoints/{id}/openai/v1/chat/completions": {
       "parameters": [
@@ -12158,6 +12427,86 @@
           "Jobs"
         ]
       }
+    },
+    "/jobs/{id}/gpu-metrics": {
+      "get": {
+        "description": "Utilization, memory, power, and temperature of the GPU the job ran on, from NVIDIA DCGM Exporter on the machine (one reading every 15 seconds, kept in Prometheus for 150 days), from the job's first start to its end or now, at most 300 points per GPU. `enabled` is false on a deployment without GPU Observability. Requires the `instances:read` scope.\n",
+        "operationId": "getJobGPUMetrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GPUMetrics"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or not owned by the caller's organization."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The range is not valid."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Metrics could not be read right now."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Read the GPU metrics of a job",
+        "tags": [
+          "Jobs"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The job id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "description": "Only the newest part of the run, such as 15m, 1h, or 7d (1m to 31d).",
+          "in": "query",
+          "name": "range",
+          "required": false,
+          "schema": {
+            "example": "1h",
+            "type": "string"
+          }
+        }
+      ],
+      "x-dark-launch": true
     },
     "/jobs/{id}/logs": {
       "get": {
