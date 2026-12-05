@@ -9192,8 +9192,7 @@
             "type": "string"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
     },
     "/clusters/{id}/kubeconfig": {
       "get": {
@@ -12505,8 +12504,7 @@
             "type": "string"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
     },
     "/jobs/{id}/logs": {
       "get": {
