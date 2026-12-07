@@ -2,7 +2,7 @@
   "components": {
     "headers": {
       "BalanceWarning": {
-        "description": "Advisory only, and absent while the balance is healthy. Sent on every authenticated response (the OpenAI-compatible inference endpoints excepted) while the organization has machines running, auto-pay is off or its last charge failed, and the balance covers less than the low-balance threshold (2 hours by default) at the current usage. Plain text, for example \"Your balance covers about 1.5 hours at your current usage. Machines stop when it reaches $0. Add funds or turn on auto-pay: https://gpu.ai/cloud/billing?tab=credits&autopay=1\". It never changes the request. The same condition sends the balance.low webhook.",
+        "description": "Advisory only, and absent while the balance is healthy. Sent on every authenticated response (the OpenAI-compatible inference endpoints excepted) while the organization has machines running, auto top up is off or its last charge failed, and the balance covers less than the low-balance threshold (2 hours by default) at the current usage. Plain text, for example \"Your balance covers about 1.5 hours at your current usage. Machines stop when it reaches $0. Add funds or turn on auto top up: https://gpu.ai/cloud/billing?tab=credits&autopay=1\". It never changes the request. The same condition sends the balance.low webhook.",
         "schema": {
           "type": "string"
         }
@@ -787,18 +787,19 @@
         "type": "object"
       },
       "Balance": {
-        "description": "The organization's credit balance with its auto-pay configuration and live burn rate. Mirrors the dashboard's balance contract field for field. No payment-instrument detail appears here — saved cards live behind separate admin-only routes.\n",
+        "description": "The organization's credit balance with its auto top up configuration (the `auto_pay_*` fields, named for the feature's earlier name, auto-pay) and live burn rate. Mirrors the dashboard's balance contract field for field. No payment-instrument detail appears here — saved cards live behind separate admin-only routes.\n",
         "properties": {
           "auto_pay_amount_cents": {
-            "description": "Amount auto-pay charges when it triggers. Meaningful only when auto_pay_enabled.",
+            "description": "Amount auto top up charges each time it triggers. Meaningful only when auto_pay_enabled.",
             "format": "int64",
             "type": "integer"
           },
           "auto_pay_enabled": {
+            "description": "Whether auto top up is on.",
             "type": "boolean"
           },
           "auto_pay_threshold_cents": {
-            "description": "Auto-pay triggers when the balance falls below this. Meaningful only when auto_pay_enabled.",
+            "description": "Auto top up charges the saved card when the balance falls below this. Meaningful only when auto_pay_enabled.",
             "format": "int64",
             "type": "integer"
           },
@@ -6050,6 +6051,10 @@
             "description": "true when instances of this offering are typically reachable within about a minute of launch; false for capacity with longer provisioning times (~3-5 minutes)",
             "type": "boolean"
           },
+          "offering_id": {
+            "description": "Opaque identifier of this exact offering. Pass it as `offering_id` on POST /v1/instances to pin a launch to this row, so the launch never lands on a different or pricier one. It is not stable over time. It changes when the underlying offer changes, and a pin whose offering has left the catalog fails with `offering_unavailable` instead of placing elsewhere. Read it from a fresh GET /v1/pricing shortly before launching.",
+            "type": "string"
+          },
           "price_per_hour": {
             "description": "hourly price for the whole listed configuration — covers all gpu_count GPUs",
             "format": "double",
@@ -6295,7 +6300,7 @@
             "type": "string"
           },
           "is_default": {
-            "description": "The card auto-pay and an unqualified card top-up charge.",
+            "description": "The card auto top up and an unqualified card top-up charge.",
             "type": "boolean"
           },
           "last4": {
@@ -7994,7 +7999,7 @@
     },
     "/billing/balance": {
       "get": {
-        "description": "Returns the organization's credit balance, its auto-pay configuration, and the live burn rate. Requires the `billing:read` scope. The organization is taken from the authenticated API key, never from a parameter.\n\nDivide `balance_cents` by `burn_cents_per_hour` for the remaining runway in hours. The quotient is undefined in three cases a caller must keep apart: `burn_cents_per_hour` is 0 (nothing running, so the balance funds unbounded idle time), it is `null` (the burn rate could not be determined — NOT the same as idle), or the balance is already at or below zero.\n\nThis is the balance itself — for spend against a configured cap see `/billing/spending-limit`, and for past consumption see `/usage`.\n\n`runway_hours` does that division for you, adding serverless inference spend over the last hour to the burn. While it is under the low-balance threshold (2 hours by default) and auto-pay is off or failing, every authenticated response carries the `GPUAI-Balance-Warning` header.\n",
+        "description": "Returns the organization's credit balance, its auto top up configuration (the `auto_pay_*` fields), and the live burn rate. Requires the `billing:read` scope. The organization is taken from the authenticated API key, never from a parameter.\n\nDivide `balance_cents` by `burn_cents_per_hour` for the remaining runway in hours. The quotient is undefined in three cases a caller must keep apart: `burn_cents_per_hour` is 0 (nothing running, so the balance funds unbounded idle time), it is `null` (the burn rate could not be determined — NOT the same as idle), or the balance is already at or below zero.\n\nThis is the balance itself — for spend against a configured cap see `/billing/spending-limit`, and for past consumption see `/usage`.\n\n`runway_hours` does that division for you, adding serverless inference spend over the last hour to the burn. While it is under the low-balance threshold (2 hours by default) and auto top up is off or failing, every authenticated response carries the `GPUAI-Balance-Warning` header.\n",
         "operationId": "getBalance",
         "responses": {
           "200": {
@@ -8095,7 +8100,7 @@
                     "type": "integer"
                   },
                   "payment_method_id": {
-                    "description": "A saved card id from `GET /billing/payment-methods`. Omit to charge the default card (the one auto-pay uses).\n",
+                    "description": "A saved card id from `GET /billing/payment-methods`. Omit to charge the default card (the one auto top up uses).\n",
                     "type": "string"
                   }
                 },
@@ -8548,7 +8553,7 @@
     },
     "/billing/invoices": {
       "get": {
-        "description": "Returns the organization's invoices, newest first. Every payment (card purchase, auto-pay top up, stablecoin deposit) has one; promotional credit does not. Requires the `billing:read` scope.\n",
+        "description": "Returns the organization's invoices, newest first. Every payment (card purchase, auto top up, stablecoin deposit) has one; promotional credit does not. Requires the `billing:read` scope.\n",
         "operationId": "listInvoices",
         "parameters": [
           {
