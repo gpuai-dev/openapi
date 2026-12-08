@@ -4085,6 +4085,28 @@
                 "description": "HTTP Basic Auth username for app_url and terminal_url. Present on instances provisioned after the credential-persistence change; older deploys omit it (their credential was only surfaced once at deploy time).",
                 "type": "string"
               },
+              "host_key_source": {
+                "description": "How host_keys were learned. `attested` means the machine reported them itself at boot; `observed` means the platform read them through the tunnel.",
+                "enum": [
+                  "attested",
+                  "observed"
+                ],
+                "type": "string"
+              },
+              "host_key_status": {
+                "description": "Present with the value `changed` when the platform sees an SSH host key on the instance's port that is not one of host_keys. Omitted otherwise.",
+                "enum": [
+                  "changed"
+                ],
+                "type": "string"
+              },
+              "host_keys": {
+                "description": "The machine's SSH host public keys (`<type> <base64>`, ed25519 first), recorded when it booted. Check the server's key against them to know you reached this machine. Omitted when none is on record (machines launched before keys were recorded, or without an SSH server).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "hostname": {
                 "type": "string"
               },
@@ -4092,6 +4114,10 @@
                 "type": "integer"
               },
               "ssh_command": {
+                "type": "string"
+              },
+              "ssh_command_verified": {
+                "description": "ssh_command with host key checking on. It writes host_keys to a known_hosts file of its own and connects with StrictHostKeyChecking=yes. Present only alongside host_keys. ssh_command is unchanged.",
                 "type": "string"
               },
               "terminal_url": {
