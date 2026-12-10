@@ -2358,6 +2358,38 @@
             "maxItems": 8,
             "minItems": 1,
             "type": "array"
+          },
+          "proxy_protocol_ports": {
+            "description": "Forwarded ports to turn PROXY protocol v2 on for. Each must be one of the forwarded ports. Without it the server on the instance sees every connection come from 127.0.0.1; with it each connection starts with a PROXY protocol v2 header carrying the real client address. Off by default. Your server must accept PROXY protocol v2 headers on this port, otherwise connections will fail. Change it later with PATCH /instances/{id}.",
+            "example": [
+              443
+            ],
+            "items": {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 8,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DedicatedIPUpdate": {
+        "description": "Changes to an instance's dedicated IP. Only the PROXY protocol choice can change after launch; the address and the forwarded ports cannot.",
+        "properties": {
+          "proxy_protocol_ports": {
+            "description": "Replaces the set of forwarded ports with PROXY protocol v2 on. An empty list turns it off for every port. Each must be a port the dedicated IP forwards. Your server must accept PROXY protocol v2 headers on this port, otherwise connections will fail. The change is saved at once and survives restarts. It takes effect the next time the dedicated IP tunnel on the instance restarts, for example when the instance restarts, so saving it never drops open connections. To apply it now, run `sudo gpuai-dedicated-ip-sync --apply` on the instance, which reconnects the tunnel and drops open connections on the dedicated IP for a few seconds. Instances launched before this setting existed do not have that command and keep the tunnel config they booted with.",
+            "example": [
+              443
+            ],
+            "items": {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 16,
+            "type": "array"
           }
         },
         "type": "object"
@@ -4261,6 +4293,16 @@
             },
             "type": "array"
           },
+          "proxy_protocol_ports": {
+            "description": "The forwarded ports with PROXY protocol v2 on. Connections on these ports reach your server with a PROXY protocol v2 header that carries the real client address. Empty when it is off for every port, which is the default.",
+            "example": [
+              443
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "status": {
             "description": "active means traffic is forwarded. suspended means forwarding has stopped (see suspend_reason), for example after the transfer cap was reached. released means the address was returned because the instance terminated or failed.",
             "enum": [
@@ -5922,7 +5964,7 @@
             "nullable": true,
             "properties": {
               "alternatives": {
-                "description": "Present only when code is offering_unavailable: up to three live catalog rows of the same GPU type, count and tier, cheapest first. Pass one's offering_id as the new pin.",
+                "description": "Present when code is offering_unavailable, and when code is operation_failed because no capacity could be placed: up to three live catalog rows of the same GPU type, count and tier, cheapest first (for a launch that was not pinned and was limited to a region, rows in the other regions). Pass one's offering_id as the new pin.",
                 "items": {
                   "$ref": "#/components/schemas/OfferingAlternative"
                 },
@@ -12006,6 +12048,7 @@
         }
       ],
       "patch": {
+        "description": "Renames the instance, and on an instance with a dedicated IP sets which of its ports have PROXY protocol v2 on (`dedicated_ip.proxy_protocol_ports`). A request that sends `dedicated_ip` without `name` leaves the name as it is. Refused with 409 `dedicated_ip_not_attached` when the instance has no active dedicated IP, and 422 when a listed port is not one the dedicated IP forwards.",
         "operationId": "updateInstance",
         "parameters": [
           {
@@ -12017,6 +12060,9 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "dedicated_ip": {
+                    "$ref": "#/components/schemas/DedicatedIPUpdate"
+                  },
                   "name": {
                     "type": "string"
                   }
@@ -12045,7 +12091,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "summary": "Update an instance (rename only in v1)",
+        "summary": "Update an instance (name, and dedicated IP PROXY protocol)",
         "tags": [
           "Instances"
         ]
