@@ -6,6 +6,12 @@
         "schema": {
           "type": "string"
         }
+      },
+      "MountWarning": {
+        "description": "Sent only when the request succeeded but the shared folders named in `mounts` could not be attached. Plain text, for example \"The cluster was created, but its shared folders could not be attached. Attach them with: gpu storage mount\". Attach them afterwards with POST /storage/mounts.",
+        "schema": {
+          "type": "string"
+        }
       }
     },
     "parameters": {
@@ -118,6 +124,13 @@
                   "description": "maximum acceptable whole-instance hourly price (catalog price)",
                   "format": "double",
                   "type": "number"
+                },
+                "mounts": {
+                  "description": "Storage buckets to mount on the machine as shared folders when it starts, at most 8. The instance must be a virtual machine with root access: returns 422 `storage_mount_unsupported` when the pinned offering is not one or none is offered for the GPU type, and 422 `validation_failed` for a bucket the organization does not have, a bad path, or where Storage is not enabled for the account.",
+                  "items": {
+                    "$ref": "#/components/schemas/StorageMountSpec"
+                  },
+                  "type": "array"
                 },
                 "name": {
                   "type": "string"
@@ -1472,6 +1485,13 @@
             "minimum": 1,
             "type": "integer"
           },
+          "mounts": {
+            "description": "Storage buckets to mount on every machine of the cluster as shared folders, at most 8, each at a path under /mnt/storage. Returns 422 `validation_failed` for a bucket the organization does not have, a bad path, or where Storage is not enabled for the account. When the cluster is created but the folders could not be attached, the 201 response carries the `GPUAI-Warning` header.",
+            "items": {
+              "$ref": "#/components/schemas/StorageMountSpec"
+            },
+            "type": "array"
+          },
           "name": {
             "description": "Lowercase letters, digits and hyphens, starting with a letter (32 at most).",
             "example": "train",
@@ -2164,6 +2184,223 @@
           "python_version",
           "cloudpickle_version",
           "timeout"
+        ],
+        "type": "object"
+      },
+      "CreateStorageAccessKeyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "all_buckets": {
+            "description": "The key reaches every bucket of the organization, including buckets created later.",
+            "type": "boolean"
+          },
+          "buckets": {
+            "description": "The names of the buckets the key can reach. Give this or `all_buckets`, not both.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "expires_in": {
+            "description": "Seconds from now until the key stops working; omitted or 0 means it does not expire. At most 10 years.",
+            "format": "int64",
+            "maximum": 315360000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "example": "laptop",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "permission": {
+            "enum": [
+              "read_only",
+              "read_write"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "permission"
+        ],
+        "type": "object"
+      },
+      "CreateStorageBucketRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Lowercase letters, digits, and hyphens, starting and ending with a letter or a digit. No dots, no two hyphens in a row, and no xn- prefix.",
+            "example": "my-data",
+            "maxLength": 63,
+            "minLength": 3,
+            "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "CreateStorageMountRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path of an empty folder, of letters, digits, dots, hyphens, underscores, and slashes; defaults to /mnt/storage/ followed by the bucket name. System folders are refused, and on a cluster the path must be under /mnt/storage.",
+            "type": "string"
+          },
+          "read_only": {
+            "default": false,
+            "type": "boolean"
+          },
+          "target_id": {
+            "description": "The id of the instance, cluster, or workspace.",
+            "type": "string"
+          },
+          "target_type": {
+            "enum": [
+              "instance",
+              "cluster",
+              "workspace"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "bucket",
+          "target_type",
+          "target_id"
+        ],
+        "type": "object"
+      },
+      "CreatedStorageAccessKey": {
+        "properties": {
+          "access_key_id": {
+            "type": "string"
+          },
+          "all_buckets": {
+            "type": "boolean"
+          },
+          "buckets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endpoint": {
+            "description": "The S3 endpoint URL to use the key with.",
+            "format": "uri",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "permission": {
+            "enum": [
+              "read_only",
+              "read_write"
+            ],
+            "type": "string"
+          },
+          "region": {
+            "description": "The region name to sign with.",
+            "type": "string"
+          },
+          "secret_access_key": {
+            "description": "The secret S3 tools sign with. Returned once, here only.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "access_key_id",
+          "permission",
+          "all_buckets",
+          "buckets",
+          "created_at",
+          "last_used_at",
+          "expires_at",
+          "secret_access_key",
+          "endpoint",
+          "region"
+        ],
+        "type": "object"
+      },
+      "CreatedStorageMount": {
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "install_command": {
+            "description": "For an instance: a command to run on the machine once, as root, to set the folder up. Absent for clusters and workspaces, which mount the folder themselves.",
+            "type": "string"
+          },
+          "install_expires_at": {
+            "description": "When install_command stops working, 30 minutes after it was issued. Present with install_command.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "read_only": {
+            "type": "boolean"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "target_type": {
+            "enum": [
+              "instance",
+              "cluster",
+              "workspace"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bucket",
+          "target_type",
+          "target_id",
+          "path",
+          "read_only",
+          "created_at"
         ],
         "type": "object"
       },
@@ -6206,6 +6443,16 @@
               "managed_machine",
               "dedicated_ip_limit",
               "dedicated_ip_unavailable",
+              "storage_bucket_exists",
+              "storage_bucket_not_found",
+              "storage_bucket_not_empty",
+              "storage_bucket_limit",
+              "storage_invalid_name",
+              "storage_key_not_found",
+              "storage_mount_unsupported",
+              "storage_mount_not_found",
+              "storage_restricted",
+              "storage_admin_required",
               "insufficient_balance",
               "quota_exceeded",
               "rate_limited",
@@ -6659,6 +6906,484 @@
           "billing_cycle_start",
           "enforcement",
           "current_day_spend_cents"
+        ],
+        "type": "object"
+      },
+      "StorageAccessKey": {
+        "properties": {
+          "access_key_id": {
+            "description": "The access key ID S3 tools are configured with.",
+            "type": "string"
+          },
+          "all_buckets": {
+            "description": "True when the key reaches every bucket of the organization.",
+            "type": "boolean"
+          },
+          "buckets": {
+            "description": "The buckets the key reaches; empty when `all_buckets` is true.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When the key stops working; null when it does not expire.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The key's id, used to revoke it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "example": "laptop",
+            "type": "string"
+          },
+          "permission": {
+            "enum": [
+              "read_only",
+              "read_write"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "access_key_id",
+          "permission",
+          "all_buckets",
+          "buckets",
+          "created_at",
+          "last_used_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "StorageAccessKeyList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StorageAccessKey"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "StorageBucket": {
+        "properties": {
+          "cost_month_to_date": {
+            "description": "USD charged for this bucket so far this month (UTC), storage, data transfer out, and requests together.",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "measured_at": {
+            "description": "When the size was last measured; null before the first measurement.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "example": "my-data",
+            "type": "string"
+          },
+          "object_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "description": "Total size of the bucket's objects, as last measured.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "deleting"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "size_bytes",
+          "object_count",
+          "measured_at",
+          "cost_month_to_date",
+          "status"
+        ],
+        "type": "object"
+      },
+      "StorageBucketList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StorageBucket"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "StorageInfo": {
+        "properties": {
+          "balance_rule": {
+            "description": "What happens to storage when the account balance is at or below zero: nothing, writes are refused (`read_only`), or reads and writes are refused (`suspend`).",
+            "enum": [
+              "none",
+              "read_only",
+              "suspend"
+            ],
+            "type": "string"
+          },
+          "bucket_count": {
+            "description": "How many buckets the organization has.",
+            "type": "integer"
+          },
+          "egress_price_gb": {
+            "description": "USD per GB of data transfer out through the endpoint; 0 means it is not charged. Uploads are free.",
+            "example": 0.113,
+            "type": "number"
+          },
+          "endpoint": {
+            "description": "The S3 endpoint URL to point S3 tools at.",
+            "example": "https://s3.gpu.ai",
+            "format": "uri",
+            "type": "string"
+          },
+          "limit_bytes": {
+            "description": "The most the organization can store across all buckets. Uploads above it are refused. 0 means no limit.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_buckets": {
+            "description": "The most buckets the organization can have.",
+            "type": "integer"
+          },
+          "mount_default_root": {
+            "description": "A shared folder is mounted at this directory followed by the bucket name unless a path is given.",
+            "example": "/mnt/storage",
+            "type": "string"
+          },
+          "price_gb_month": {
+            "description": "USD per GB month stored (1 GB is 1,000,000,000 bytes), charged hourly.",
+            "example": 0.05,
+            "type": "number"
+          },
+          "read_request_price_1k": {
+            "description": "USD per 1,000 GET, HEAD, and other requests; 0 means they are not charged. Deletes are free.",
+            "example": 0.00046,
+            "type": "number"
+          },
+          "region": {
+            "description": "The region name S3 tools sign requests with.",
+            "example": "us-west-2",
+            "type": "string"
+          },
+          "restricted": {
+            "description": "True while storage is restricted for this organization.",
+            "type": "boolean"
+          },
+          "restricted_reason": {
+            "description": "Why storage is restricted: `balance` (the balance is at or below zero and `balance_rule` applies) or `limit` (the account is at `limit_bytes`, so uploads are refused). Empty when it is not.",
+            "enum": [
+              "balance",
+              "limit",
+              ""
+            ],
+            "type": "string"
+          },
+          "used_bytes": {
+            "description": "Bytes stored now, across all buckets, as last measured.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "write_request_price_1k": {
+            "description": "USD per 1,000 PUT, COPY, POST, and LIST requests (uploads, copies, multipart steps, listings); 0 means they are not charged.",
+            "example": 0.00575,
+            "type": "number"
+          }
+        },
+        "required": [
+          "endpoint",
+          "region",
+          "price_gb_month",
+          "egress_price_gb",
+          "write_request_price_1k",
+          "read_request_price_1k",
+          "limit_bytes",
+          "used_bytes",
+          "bucket_count",
+          "max_buckets",
+          "balance_rule",
+          "restricted",
+          "restricted_reason",
+          "mount_default_root"
+        ],
+        "type": "object"
+      },
+      "StorageMount": {
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "path": {
+            "example": "/mnt/storage/my-data",
+            "type": "string"
+          },
+          "read_only": {
+            "type": "boolean"
+          },
+          "target_id": {
+            "description": "The id of the instance, cluster, or workspace.",
+            "type": "string"
+          },
+          "target_type": {
+            "enum": [
+              "instance",
+              "cluster",
+              "workspace"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bucket",
+          "target_type",
+          "target_id",
+          "path",
+          "read_only",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "StorageMountList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StorageMount"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "StorageMountSpec": {
+        "additionalProperties": false,
+        "description": "A bucket to mount as a shared folder on the machine being created. At most 8 per machine, none inside another.",
+        "properties": {
+          "bucket": {
+            "example": "my-data",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path of an empty folder, of letters, digits, dots, hyphens, underscores, and slashes; defaults to /mnt/storage/ followed by the bucket name. System folders are refused, and on a cluster the path must be under /mnt/storage.",
+            "example": "/mnt/storage/my-data",
+            "type": "string"
+          },
+          "read_only": {
+            "default": false,
+            "description": "Mount the bucket read only.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bucket"
+        ],
+        "type": "object"
+      },
+      "StorageShareLink": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "StorageShareRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_in": {
+            "description": "Seconds the link works; omitted or 0 means one hour. At most 7 days.",
+            "format": "int64",
+            "maximum": 604800,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "description": "The object's key in the bucket. A leading slash is ignored.",
+            "example": "results/run1.tar.gz",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "StorageUsage": {
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/StorageUsageBucket"
+            },
+            "type": "array"
+          },
+          "egress_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "egress_cost": {
+            "description": "USD charged for data transfer out and requests in the period.",
+            "type": "number"
+          },
+          "period_end": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "read_requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "storage_cost": {
+            "type": "number"
+          },
+          "total_cost": {
+            "type": "number"
+          },
+          "write_requests": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period_start",
+          "period_end",
+          "total_cost",
+          "storage_cost",
+          "egress_cost",
+          "egress_bytes",
+          "write_requests",
+          "read_requests",
+          "buckets"
+        ],
+        "type": "object"
+      },
+      "StorageUsageBucket": {
+        "properties": {
+          "deleted_at": {
+            "description": "Set when the bucket was deleted during the period.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "egress_bytes": {
+            "description": "Bytes transferred out in the period.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "egress_cost": {
+            "description": "USD charged for data transfer out and requests in the period.",
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "read_requests": {
+            "description": "GET, HEAD, and other requests in the period (deletes are not counted).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "description": "The bucket's size now, as last measured; 0 for a deleted bucket.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "storage_cost": {
+            "description": "USD charged for storage in the period.",
+            "type": "number"
+          },
+          "write_requests": {
+            "description": "PUT, COPY, POST, and LIST requests in the period.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "deleted_at",
+          "size_bytes",
+          "storage_cost",
+          "egress_cost",
+          "egress_bytes",
+          "write_requests",
+          "read_requests"
         ],
         "type": "object"
       },
@@ -7624,6 +8349,13 @@
           },
           "max_price_per_hour": {
             "type": "number"
+          },
+          "mounts": {
+            "description": "Storage buckets to mount in the workspace as shared folders, at most 8. A workspace with shared folders runs on virtual machines only. Returns 422 `validation_failed` for a bucket the organization does not have, a bad path, or where Storage is not enabled for the account. When the workspace is created but the folders could not be attached, the 201 response carries the `GPUAI-Warning` header.",
+            "items": {
+              "$ref": "#/components/schemas/StorageMountSpec"
+            },
+            "type": "array"
           },
           "name": {
             "description": "Lowercase letters, digits and hyphens, starting with a letter (32 at most).",
@@ -9009,7 +9741,12 @@
                 }
               }
             },
-            "description": "Created."
+            "description": "Created.",
+            "headers": {
+              "GPUAI-Warning": {
+                "$ref": "#/components/headers/MountWarning"
+              }
+            }
           },
           "403": {
             "$ref": "#/components/responses/RegionNotSupported"
@@ -13779,6 +14516,642 @@
         }
       ]
     },
+    "/storage": {
+      "get": {
+        "description": "Returns what S3 tools need to reach the organization's buckets (the endpoint URL and the region to sign with), the price per GB month, per GB of data transfer out, and per 1,000 requests, the account limit and how much of it is used, and whether storage is restricted for the account right now (`restricted`, with `restricted_reason` `balance` or `limit`). Every Storage route returns 404 where Storage is not enabled for the deployment or the account, the same 404 as a path that does not exist. Requires the `storage:read` scope.",
+        "operationId": "getStorage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageInfo"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get the storage endpoint, prices, and usage",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/storage/buckets": {
+      "get": {
+        "description": "Lists the organization's buckets with their measured size, object count, and cost this month. A bucket is measured about a minute after it is written to and every few hours otherwise, so a recent upload can take a little while to show. Requires the `storage:read` scope.",
+        "operationId": "listStorageBuckets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageBucketList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List buckets",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "post": {
+        "description": "Creates a bucket. The name is 3 to 63 characters of lowercase letters, digits, and hyphens, starting and ending with a letter or a digit, with no dots, no two hyphens in a row, and no `xn-` prefix. Bucket names are shared by all accounts. Returns 422 `storage_invalid_name` for a bad name, 409 `storage_bucket_exists` when any account already has a bucket of that name, 409 `storage_bucket_limit` at the organization's maximum number of buckets (`max_buckets` of GET /storage), and 403 `storage_restricted` while the account balance is at or below zero, unless `balance_rule` is `none`, or when the account has never added funds (a card payment, an auto top up, or a crypto deposit; signup and promotional credit does not count). Requires the `storage:write` scope.",
+        "operationId": "createStorageBucket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStorageBucketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageBucket"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create a bucket",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/storage/buckets/{name}": {
+      "delete": {
+        "description": "Deletes a bucket. A bucket that still holds objects is refused with 409 `storage_bucket_not_empty` unless `force=true`, which deletes every object in it too and cannot be undone. Only an organization admin may delete a bucket that holds objects: for anyone else that request is 403 `storage_admin_required`. Deleting a bucket detaches it from the machines that mount it, ends its download links, and stops its charges at once, after a final charge up to the moment of deletion. The name is free again right away. Returns 404 `storage_bucket_not_found` when the organization has no bucket of that name. Requires the `storage:write` scope.",
+        "operationId": "deleteStorageBucket",
+        "parameters": [
+          {
+            "description": "Also delete every object in the bucket. Only the literal `true` turns it on.",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Delete a bucket",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "get": {
+        "description": "Returns one bucket with its measured size, object count, and cost this month. With `refresh=true` the bucket is measured first, so the size is current; that can take a while for a bucket with many objects. Returns 404 `storage_bucket_not_found` when the organization has no bucket of that name. Requires the `storage:read` scope.",
+        "operationId": "getStorageBucket",
+        "parameters": [
+          {
+            "description": "Measure the bucket before answering. Only the literal `true` turns it on.",
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageBucket"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get a bucket",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The bucket's name.",
+          "in": "path",
+          "name": "name",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "x-dark-launch": true
+    },
+    "/storage/buckets/{name}/share": {
+      "parameters": [
+        {
+          "description": "The bucket's name.",
+          "in": "path",
+          "name": "name",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Returns a link that downloads one object without an access key and stops working after `expires_in` seconds (one hour by default, 7 days at most). Anyone with the link can download that object until then. The object is not checked: a link for a key that does not exist is returned and answers 404 when opened. Returns 404 `storage_bucket_not_found` when the bucket does not exist and 422 `validation_failed` for a missing `key` or an `expires_in` out of range. Requires the `storage:write` scope.",
+        "operationId": "shareStorageObject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageShareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageShareLink"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create a download link that expires",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/storage/keys": {
+      "get": {
+        "description": "Lists the organization's S3 access keys with their permission, the buckets each can reach, and when each was last used. Secrets are never returned here. Keys that GPU.ai creates for shared folders and for download links are not listed. Requires the `storage:read` scope.",
+        "operationId": "listStorageKeys",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageAccessKeyList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List access keys",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "post": {
+        "description": "Creates an S3 access key limited to the named `buckets`, or to every bucket of the organization with `all_buckets` (including buckets created later). `permission` is `read_only` (list and download) or `read_write` (also upload and delete). Give `buckets` or `all_buckets`, not both. `name` is required and at most 80 characters. `expires_in` makes the key stop working after that many seconds (at most 10 years). The response is the only one that carries `secret_access_key`: store it then, because it cannot be read again. It is sent with `Cache-Control: no-store`. Returns 422 `validation_failed` for a bad field, 404 `storage_bucket_not_found` when a named bucket does not exist, 403 `storage_admin_required` when `all_buckets` is asked for by someone who is not an organization admin, and 403 `storage_restricted` when the account has never added funds. Requires the `storage:write` scope.",
+        "operationId": "createStorageKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStorageAccessKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedStorageAccessKey"
+                }
+              }
+            },
+            "description": "Created. The secret is in this response only."
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create an access key",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/storage/keys/{id}": {
+      "delete": {
+        "description": "Revokes the access key. Requests signed with it are refused within about 15 seconds. This cannot be undone. Returns 404 `storage_key_not_found` when the organization has no such key or it was already revoked. Requires the `storage:write` scope.",
+        "operationId": "revokeStorageKey",
+        "responses": {
+          "204": {
+            "description": "Revoked."
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Revoke an access key",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The access key's `id` (a UUID), not its access key ID.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "x-dark-launch": true
+    },
+    "/storage/mount-script": {
+      "get": {
+        "description": "Called by the `install_command` of POST /storage/mounts, on the machine. It exchanges the one time attach token that command carries (`gsm_...`) for the shell script that sets up every shared folder attached to that instance. The token is sent as `Authorization: Bearer <token>`, works once, and expires at `install_expires_at`. API keys are not accepted here, and API clients have no use for this route. Returns 401 `unauthenticated` without a bearer token and 404 `storage_mount_not_found` for a token that was already used, has expired, or is not an attach token.",
+        "operationId": "getStorageMountScript",
+        "responses": {
+          "200": {
+            "content": {
+              "text/x-shellscript": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The install script, a POSIX shell script to run as root. Sent with `Cache-Control: no-store`, because it carries the folder's access key."
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [],
+        "summary": "Fetch the shared folder install script (machine side)",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/storage/mounts": {
+      "get": {
+        "description": "Lists the buckets attached to instances, clusters, and workspaces as shared folders. Requires the `storage:read` scope.",
+        "operationId": "listStorageMounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageMountList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List shared folders",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "post": {
+        "description": "Attaches a bucket to an instance, a cluster, or a workspace as a folder (`path`, by default the `mount_default_root` of GET /storage followed by the bucket name). Every machine that mounts the bucket sees the same files, and the files are the bucket's objects. The machines of a cluster or a workspace pick the folder up themselves within about 15 seconds. For an instance the response carries `install_command`, a command to run on the machine once, as root, before `install_expires_at` (30 minutes); the `gpu` CLI runs it over SSH. It is sent with `Cache-Control: no-store`. Posting the same bucket, target, path, and `read_only` again returns the existing mount with a fresh `install_command`, which replaces the earlier one. A target holds at most 8 shared folders, none inside another, the path must be an empty folder or not exist, and on a cluster it must be under the `mount_default_root`. Returns 422 `storage_mount_unsupported` when the target cannot mount a folder while it runs, with the reason and what to do instead in `detail`: the instance is not a virtual machine with root access, the instance runs the Certified Image or a custom image (attach at launch instead), the workspace is running in a container (stop it, attach, start it), or the cluster or workspace runs an agent from before shared folders. Returns 404 `storage_bucket_not_found` when the bucket does not exist, and 422 `validation_failed` for a bad path or when the target does not exist or is no longer running. Requires the `storage:write` scope.",
+        "operationId": "createStorageMount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStorageMountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedStorageMount"
+                }
+              }
+            },
+            "description": "Attached."
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Mount a bucket as a shared folder",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/storage/mounts/{id}": {
+      "delete": {
+        "description": "Detaches the shared folder and revokes the access the machine was given to the bucket, which takes effect within about 15 seconds. A cluster or a workspace also removes the folder from its machines. On an instance the folder stays in place without access until the machine is terminated or a later `install_command` for it runs. The bucket and its objects are not touched. Returns 404 `storage_mount_not_found` when the organization has no such mount. Requires the `storage:write` scope.",
+        "operationId": "deleteStorageMount",
+        "responses": {
+          "204": {
+            "description": "Detached."
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Detach a shared folder",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The mount's `id` (a UUID).",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "x-dark-launch": true
+    },
+    "/storage/usage": {
+      "get": {
+        "description": "Returns what storage cost in a period: totals, and per bucket its size, storage charge, and data transfer out and requests with their charge (charged together, at most once an hour). Buckets deleted during the period are included, with `deleted_at` set and `size_bytes` 0. Returns 422 `validation_failed` for a period that is not one of the accepted values or is a month in the future. Requires the `storage:read` scope.",
+        "operationId": "getStorageUsage",
+        "parameters": [
+          {
+            "description": "The period to report: `current_month`, `last_month`, `last_7d`, `last_30d`, `last_90d`, `last_12m`, or one calendar month as `YYYY-MM` (UTC).",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "current_month",
+              "pattern": "^(current_month|last_month|last_7d|last_30d|last_90d|last_12m|[0-9]{4}-(0[1-9]|1[0-2]))$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUsage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get storage usage and charges",
+        "tags": [
+          "Storage"
+        ]
+      },
+      "x-dark-launch": true
+    },
     "/templates": {
       "get": {
         "operationId": "listTemplates",
@@ -14576,7 +15949,12 @@
                 }
               }
             },
-            "description": "Created; starting."
+            "description": "Created; starting.",
+            "headers": {
+              "GPUAI-Warning": {
+                "$ref": "#/components/headers/MountWarning"
+              }
+            }
           },
           "403": {
             "$ref": "#/components/responses/RegionNotSupported"
@@ -14944,6 +16322,10 @@
     {
       "description": "Cloud IDE workspaces: a VS Code compatible editor, a terminal and JupyterLab on a GPU machine, opened in the browser with your GPU.ai login. The workspace folder is saved when it stops and restored when it starts, on any GPU type.",
       "name": "Workspaces"
+    },
+    {
+      "description": "Storage: buckets that any S3 compatible tool reads and writes (the AWS CLI, boto3, rclone), the access keys those tools sign requests with, download links that expire, and buckets mounted as shared folders on instances, clusters, and workspaces. These endpoints manage buckets, keys, and mounts; objects are read and written through the S3 endpoint that GET /storage returns.",
+      "name": "Storage"
     },
     {
       "description": "The launch environment catalog: certified frameworks, selectable versions, \"What's included\" software lists, and the raw-VM OS images accepted by instance launch. No authentication required.",
