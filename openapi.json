@@ -2310,6 +2310,7 @@
             ]
           },
           "id": {
+            "format": "uuid",
             "type": "string"
           },
           "last_used_at": {
@@ -2364,6 +2365,7 @@
             "type": "string"
           },
           "id": {
+            "format": "uuid",
             "type": "string"
           },
           "install_command": {
@@ -6595,6 +6597,643 @@
         ],
         "type": "object"
       },
+      "Sandbox": {
+        "properties": {
+          "billed_seconds": {
+            "description": "The seconds behind cost_usd.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "billing_started_at": {
+            "description": "When a ready machine was assigned and billing began.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cost_usd": {
+            "description": "GPU time billed so far, USD. Final once the sandbox has ended.",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "end_reason": {
+            "description": "Why the sandbox ended.",
+            "enum": [
+              "terminated_by_user",
+              "idle_timeout",
+              "max_lifetime",
+              "insufficient_balance",
+              "spending_limit",
+              "org_frozen",
+              "image_error",
+              "start_failed",
+              "start_timeout",
+              "machine_lost",
+              "no_capacity",
+              "launch_error",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "expires_at": {
+            "description": "When the maximum lifetime ends.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gpu_count": {
+            "type": "integer"
+          },
+          "gpu_type": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "idle_timeout": {
+            "description": "Seconds.",
+            "type": "integer"
+          },
+          "image": {
+            "type": "string"
+          },
+          "instance_id": {
+            "description": "The machine the sandbox ran on: the id its cost appears under in GET /usage.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_activity_at": {
+            "description": "The last command, output, file transfer or port change; the idle timeout counts from here.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "max_lifetime": {
+            "description": "Seconds.",
+            "type": "integer"
+          },
+          "max_price_per_hour": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mounts": {
+            "items": {
+              "$ref": "#/components/schemas/SandboxMount"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_per_hour": {
+            "description": "GPU price, USD per hour, billed per second from billing_started_at. Null until a machine is assigned.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "started_at": {
+            "description": "When the sandbox became running.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "queued: waiting for a machine. starting: a machine is assigned; the image is pulled and the container started. running: commands, files and ports work. terminating: ending. terminated: ended normally. failed: ended without running, or lost its machine.",
+            "enum": [
+              "queued",
+              "starting",
+              "running",
+              "terminating",
+              "terminated",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "status_message": {
+            "description": "What a starting sandbox is doing, or why it failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warm_start": {
+            "description": "True when the sandbox started on a machine that was already running with its image pulled.",
+            "type": "boolean"
+          },
+          "work_dir": {
+            "description": "Where commands start and relative file paths resolve.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxCreate": {
+        "properties": {
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Environment variables for every command in the sandbox.",
+            "type": "object"
+          },
+          "gpu_count": {
+            "default": 1,
+            "description": "GPUs in the sandbox.",
+            "maximum": 8,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "gpu_type": {
+            "description": "A GPU type from GET /sandboxes/gpu-types.",
+            "example": "rtx_a6000",
+            "type": "string"
+          },
+          "idle_timeout": {
+            "description": "Seconds without a command, file transfer or port change after which the sandbox is terminated. A running command keeps it alive. Omitted, the default in GET /sandboxes/limits.",
+            "minimum": 30,
+            "type": "integer"
+          },
+          "image": {
+            "description": "A public container image with /bin/sh. Omitted, the default sandbox image (PyTorch with CUDA), which is the one warm machines hold.",
+            "example": "pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime",
+            "type": "string"
+          },
+          "max_lifetime": {
+            "description": "Seconds after which the sandbox is terminated whatever it is doing. Omitted, the default in GET /sandboxes/limits.",
+            "minimum": 60,
+            "type": "integer"
+          },
+          "max_price_per_hour": {
+            "description": "Refuse a machine dearer than this, USD per hour.",
+            "type": "number"
+          },
+          "mounts": {
+            "description": "Buckets and shared folders to mount. Available when `mounts_available` is true in GET /sandboxes/limits.",
+            "items": {
+              "$ref": "#/components/schemas/SandboxMount"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "An optional label: letters, digits, dots, underscores and hyphens, 63 characters at most.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gpu_type"
+        ],
+        "type": "object"
+      },
+      "SandboxExec": {
+        "properties": {
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exit_code": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "command",
+              "code"
+            ],
+            "type": "string"
+          },
+          "output_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "output_complete": {
+            "description": "Present once the command has ended. False when stdout or stderr was cut at 1 MiB: read all of it from the output route.",
+            "type": "boolean"
+          },
+          "output_truncated": {
+            "description": "True when the command wrote more than max_output_bytes and the rest was dropped.",
+            "type": "boolean"
+          },
+          "sandbox_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "exited: it ran to its end, see exit_code. timed_out and cancelled: it was stopped. failed: it could not be run, see error.",
+            "enum": [
+              "queued",
+              "running",
+              "exited",
+              "timed_out",
+              "cancelled",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "stderr": {
+            "description": "Present once the command has ended: its standard error, up to 1 MiB.",
+            "type": "string"
+          },
+          "stdout": {
+            "description": "Present once the command has ended: its standard output, up to 1 MiB.",
+            "type": "string"
+          },
+          "timeout": {
+            "description": "Seconds.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxExecList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SandboxExec"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxExecOutput": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SandboxOutputChunk"
+            },
+            "type": "array"
+          },
+          "done": {
+            "description": "True when the command has ended and this page reached the end of its output.",
+            "type": "boolean"
+          },
+          "exit_code": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "next": {
+            "description": "The cursor to pass as after for the following page.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "description": "The command's status when the page was read.",
+            "enum": [
+              "queued",
+              "running",
+              "exited",
+              "timed_out",
+              "cancelled",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxExecRequest": {
+        "description": "Give exactly one of command, shell and code.",
+        "properties": {
+          "code": {
+            "description": "Python source, run with the image's python3.",
+            "example": "import torch; print(torch.cuda.is_available())",
+            "type": "string"
+          },
+          "command": {
+            "description": "A program and its arguments, run without a shell.",
+            "example": [
+              "nvidia-smi",
+              "-L"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cwd": {
+            "description": "The working directory. Defaults to /workspace.",
+            "type": "string"
+          },
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Environment variables for this command, over the sandbox's.",
+            "type": "object"
+          },
+          "shell": {
+            "description": "A line of shell, run with sh -c.",
+            "example": "nvidia-smi | head -20",
+            "type": "string"
+          },
+          "timeout": {
+            "default": 3600,
+            "description": "Seconds the command may run before it is stopped.",
+            "maximum": 86400,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "wait": {
+            "default": 0,
+            "description": "Seconds to hold the request for the command to end.",
+            "maximum": 30,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxFileEntry": {
+        "properties": {
+          "modified_at": {
+            "description": "Modification time, Unix seconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "file",
+              "directory",
+              "symlink",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxFileList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SandboxFileEntry"
+            },
+            "type": "array"
+          },
+          "path": {
+            "description": "The absolute path that was listed.",
+            "type": "string"
+          },
+          "truncated": {
+            "description": "True when the directory has more entries than one listing returns.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxFileWritten": {
+        "properties": {
+          "path": {
+            "description": "The absolute path that was written.",
+            "type": "string"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxLimits": {
+        "properties": {
+          "default_idle_timeout": {
+            "description": "Seconds.",
+            "type": "integer"
+          },
+          "default_image": {
+            "type": "string"
+          },
+          "default_max_lifetime": {
+            "description": "Seconds.",
+            "type": "integer"
+          },
+          "max_concurrent": {
+            "description": "How many sandboxes the organization may have at once.",
+            "type": "integer"
+          },
+          "max_file_bytes": {
+            "description": "The largest file an upload or download moves.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_lifetime": {
+            "description": "The longest max_lifetime (and idle_timeout) a sandbox may ask for, seconds.",
+            "type": "integer"
+          },
+          "max_output_bytes": {
+            "description": "The output kept per command.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "min_billed_seconds": {
+            "description": "The minimum charge: a sandbox that reached running is billed at least this many seconds of its GPU, then per second. 0 means no minimum.",
+            "type": "integer"
+          },
+          "mounts_available": {
+            "description": "Whether buckets and shared folders can be mounted.",
+            "type": "boolean"
+          },
+          "ports_available": {
+            "description": "Whether ports can be opened as private links.",
+            "type": "boolean"
+          },
+          "warm_gpu_types": {
+            "description": "GPU types with a warm machine ready now (booted, the default image pulled, not taken). A sandbox with the default image on one of them starts in seconds. A type is left out while its machines are still starting or all taken.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Sandbox"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxMount": {
+        "properties": {
+          "kind": {
+            "description": "A bucket or a shared folder.",
+            "enum": [
+              "bucket",
+              "filesystem"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "The bucket's or shared folder's name.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Where it appears in the sandbox, an absolute path.",
+            "type": "string"
+          },
+          "read_only": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "path"
+        ],
+        "type": "object"
+      },
+      "SandboxOutputChunk": {
+        "properties": {
+          "data": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stream": {
+            "enum": [
+              "stdout",
+              "stderr"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxPort": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "type": "integer"
+          },
+          "status": {
+            "description": "pending: the link is being set up. open: it works. failed: see error.",
+            "enum": [
+              "pending",
+              "open",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "description": "The private link.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxPortList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SandboxPort"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "SandboxPortOpen": {
+        "properties": {
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "port"
+        ],
+        "type": "object"
+      },
       "SavedCard": {
         "description": "A saved card. Brand, last 4 digits and expiry only; never a card number.",
         "properties": {
@@ -7349,6 +7988,7 @@
             "type": "number"
           },
           "id": {
+            "format": "uuid",
             "type": "string"
           },
           "name": {
@@ -14158,6 +14798,795 @@
         ]
       }
     },
+    "/sandboxes": {
+      "get": {
+        "description": "Lists the organization's sandboxes, newest first, with status and cost so far. By default only the sandboxes that have not ended; `status=all` includes the ended ones. Requires the `instances:read` scope.",
+        "operationId": "listSandboxes",
+        "parameters": [
+          {
+            "description": "`live` lists sandboxes that have not ended; `all` includes the ended ones.",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "default": "live",
+              "enum": [
+                "live",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List sandboxes",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "post": {
+        "description": "Creates a sandbox: one container with its own GPU machine, for an agent or a program to run commands and code in. Returns at once with status `queued` (waiting for a machine) or `starting` (a warm machine was free); read the sandbox with `wait` until it is `running`. With the default image on a GPU type that has a warm machine free it runs in seconds; otherwise a machine is started for it, which takes the usual launch time. GPU time is billed per second from `billing_started_at` (when a ready machine is assigned) until the sandbox ends, with a minimum charge of `min_billed_seconds` (in the sandbox limits; three minutes by default) for a sandbox that reached running. Returns 422 `validation_failed` for a bad field, 402 `insufficient_balance`, 402 `quota_exceeded` when one of the organization's limits for new machines applies (a spending limit, the hourly spend cap of a new account, or the free credit's one machine at a time), 403 `org_frozen` for a frozen organization, 409 `limit_reached` at the organization's limit of sandboxes at once, and 409 `no_capacity` (with the nearest GPU in stock as `alternative`) when no machine of the GPU type is available. Requires the `instances:write` scope.",
+        "operationId": "createSandbox",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sandbox"
+                }
+              }
+            },
+            "description": "Created; queued or starting."
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Create a sandbox",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/sandboxes/gpu-types": {
+      "get": {
+        "description": "Lists the GPU machines a sandbox can start on now, cheapest in stock first, with the price per hour. Requires the `instances:read` scope.",
+        "operationId": "listSandboxGPUTypes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GPUStockList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List GPU types for sandboxes",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/sandboxes/limits": {
+      "get": {
+        "description": "Returns the limits and defaults in force for the organization: the default image, the default idle timeout and maximum lifetime, how many sandboxes it may have at once, the largest file and output kept, and the GPU types with a warm machine ready. Requires the `instances:read` scope.",
+        "operationId": "getSandboxLimits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxLimits"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get sandbox limits",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/sandboxes/{id}": {
+      "delete": {
+        "description": "Ends the sandbox. Its commands stop, its machine is destroyed with everything on it, and its billing stops; the sandbox reads `terminating` for the moments that takes and `terminated` after. Terminating a sandbox that has already ended returns it unchanged. Requires the `instances:write` scope.",
+        "operationId": "terminateSandbox",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sandbox"
+                }
+              }
+            },
+            "description": "The sandbox, terminating or terminated."
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Terminate a sandbox",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "get": {
+        "description": "Returns one sandbox with its status and its cost so far. With `wait`, the request is held while the sandbox is `queued` or `starting`, so a client waits for `running` on one request instead of polling. An ended sandbox stays readable with its final cost. Requires the `instances:read` scope.",
+        "operationId": "getSandbox",
+        "parameters": [
+          {
+            "description": "Seconds to hold the request while the sandbox is queued or starting.",
+            "in": "query",
+            "name": "wait",
+            "schema": {
+              "maximum": 30,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sandbox"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get a sandbox",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The sandbox's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "x-dark-launch": true
+    },
+    "/sandboxes/{id}/exec": {
+      "parameters": [
+        {
+          "description": "The sandbox's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Runs a command, a line of shell, or Python code in the sandbox. Give exactly one of `command`, `shell` and `code`. With `wait`, the request is held until the command ends (30 seconds at most) and the answer carries its exit code, `stdout` and `stderr`; a command still running after that is returned as `running`, to follow with the output route. Returns 409 `not_running` unless the sandbox is running. Requires the `instances:write` scope.",
+        "operationId": "execSandbox",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxExecRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxExec"
+                }
+              }
+            },
+            "description": "The command, ended or still running."
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Run a command or Python code",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/sandboxes/{id}/execs": {
+      "get": {
+        "description": "Lists the commands run in the sandbox, newest first, without their output. Requires the `instances:read` scope.",
+        "operationId": "listSandboxExecs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxExecList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List a sandbox's commands",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The sandbox's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "x-dark-launch": true
+    },
+    "/sandboxes/{id}/execs/{exec_id}": {
+      "get": {
+        "description": "Returns one command. Once it has ended the answer carries its exit code, `stdout` and `stderr`. With `wait`, the request is held until the command ends. Requires the `instances:read` scope.",
+        "operationId": "getSandboxExec",
+        "parameters": [
+          {
+            "description": "Seconds to hold the request until the command ends.",
+            "in": "query",
+            "name": "wait",
+            "schema": {
+              "maximum": 30,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxExec"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Get a command",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The sandbox's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "description": "The command's id.",
+          "in": "path",
+          "name": "exec_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "x-dark-launch": true
+    },
+    "/sandboxes/{id}/execs/{exec_id}/cancel": {
+      "parameters": [
+        {
+          "description": "The sandbox's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "description": "The command's id.",
+          "in": "path",
+          "name": "exec_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Stops a command and every process it started. A command that has already ended is returned unchanged. Requires the `instances:write` scope.",
+        "operationId": "cancelSandboxExec",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxExec"
+                }
+              }
+            },
+            "description": "The command."
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Cancel a command",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/sandboxes/{id}/execs/{exec_id}/output": {
+      "get": {
+        "description": "Returns the command's stdout and stderr after `after`, in order. With `wait`, the request is held until there is new output or the command ends, which is how a client streams a running command: read in a loop, passing the returned `next` as `after`, until `done` is true. Requires the `instances:read` scope.",
+        "operationId": "getSandboxExecOutput",
+        "parameters": [
+          {
+            "description": "Return output after this cursor. Omit to read from the start.",
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Seconds to hold the request until there is new output or the command ends.",
+            "in": "query",
+            "name": "wait",
+            "schema": {
+              "maximum": 30,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxExecOutput"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Read a command's output",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The sandbox's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "description": "The command's id.",
+          "in": "path",
+          "name": "exec_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "x-dark-launch": true
+    },
+    "/sandboxes/{id}/files": {
+      "get": {
+        "description": "Lists a directory in the sandbox, sorted by name. A relative `path` is under the working directory (`/workspace`); omitted, it lists the working directory. Returns 404 `file_not_found` and 422 `file_not_a_directory`. Requires the `instances:read` scope.",
+        "operationId": "listSandboxFiles",
+        "parameters": [
+          {
+            "description": "The directory to list. Defaults to the working directory.",
+            "in": "query",
+            "name": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxFileList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List files in a sandbox",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The sandbox's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "x-dark-launch": true
+    },
+    "/sandboxes/{id}/files/content": {
+      "get": {
+        "description": "Returns the file's bytes. Returns 404 `file_not_found`, 422 `file_is_directory` and 413 `file_too_large` (the limit is `max_file_bytes` in the sandbox limits). Requires the `instances:read` scope.",
+        "operationId": "downloadSandboxFile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Download a file from a sandbox",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The sandbox's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "description": "The file's path. A relative path is under the working directory (`/workspace`).",
+          "in": "query",
+          "name": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "description": "Writes the request body to the file. Parent directories are created and an existing file is replaced. Returns 413 `file_too_large` over `max_file_bytes`, 422 `file_is_directory`, and 429 `too_many_uploads` (with `Retry-After`) when the organization already has two uploads in progress or the server is holding all the upload data it will; try again shortly. Requires the `instances:write` scope.",
+        "operationId": "uploadSandboxFile",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxFileWritten"
+                }
+              }
+            },
+            "description": "Written."
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Upload a file to a sandbox",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/sandboxes/{id}/ports": {
+      "get": {
+        "description": "Lists the ports opened as private links. Requires the `instances:read` scope.",
+        "operationId": "listSandboxPorts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxPortList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "List a sandbox's open ports",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The sandbox's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Opens a port of the sandbox as a private link: an HTTPS address with an unguessable name that forwards to an HTTP server listening on that port in the sandbox. Anyone who has the link can reach the port, so keep it as you would a password. Opening a port that is already open returns the same link. The link stops working when the port is closed or the sandbox ends. Requires the `instances:write` scope.",
+        "operationId": "openSandboxPort",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxPortOpen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxPort"
+                }
+              }
+            },
+            "description": "The port and its link."
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Open a port as a private link",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "x-dark-launch": true
+    },
+    "/sandboxes/{id}/ports/{port}": {
+      "delete": {
+        "description": "Closes the port's private link. Requires the `instances:write` scope.",
+        "operationId": "closeSandboxPort",
+        "responses": {
+          "204": {
+            "description": "Closed."
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Close a sandbox port",
+        "tags": [
+          "Sandboxes"
+        ]
+      },
+      "parameters": [
+        {
+          "description": "The sandbox's id.",
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "description": "The port.",
+          "in": "path",
+          "name": "port",
+          "required": true,
+          "schema": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ],
+      "x-dark-launch": true
+    },
     "/secrets": {
       "get": {
         "description": "Lists the organization's secrets by name with their metadata. Values are never returned by any read. Requires the `instances:read` scope. Returns 503 `secrets_unavailable` when secrets are switched on but no encryption key is configured, and 404 when the feature is off.",
@@ -14931,6 +16360,7 @@
           "name": "id",
           "required": true,
           "schema": {
+            "format": "uuid",
             "type": "string"
           }
         }
@@ -15092,6 +16522,7 @@
           "name": "id",
           "required": true,
           "schema": {
+            "format": "uuid",
             "type": "string"
           }
         }
@@ -16322,6 +17753,10 @@
     {
       "description": "Cloud IDE workspaces: a VS Code compatible editor, a terminal and JupyterLab on a GPU machine, opened in the browser with your GPU.ai login. The workspace folder is saved when it stops and restored when it starts, on any GPU type.",
       "name": "Workspaces"
+    },
+    {
+      "description": "GPU sandboxes for agents: an isolated container on its own GPU machine that an agent or a program creates, runs commands and Python code in, moves files in and out of, opens ports from, and terminates. Billed per second of GPU time. The machine is destroyed when the sandbox ends.",
+      "name": "Sandboxes"
     },
     {
       "description": "Storage: buckets that any S3 compatible tool reads and writes (the AWS CLI, boto3, rclone), the access keys those tools sign requests with, download links that expire, and buckets mounted as shared folders on instances, clusters, and workspaces. These endpoints manage buckets, keys, and mounts; objects are read and written through the S3 endpoint that GET /storage returns.",
