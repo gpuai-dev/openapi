@@ -6230,7 +6230,7 @@
             "type": "object"
           },
           "hint": {
-            "description": "Advisory line, present only on the synchronous 202 from POST /instances and only on some launches: a pointer to Jobs (POST /jobs) when the request is a one-off batch run, or the organization launched many instances in the last 24 hours that each ran for less than an hour; otherwise, when the organization is eligible for one, the free trial of the Cloud IDE, Ray clusters, or Functions. Same text as the GPUAI-Hint header. Never on GET /operations/{id} polls, and it never changes the launch.",
+            "description": "Advisory line, present only on the synchronous 202 from POST /instances and only on some launches: a pointer to Jobs (POST /jobs) when the request is a one-off batch run, or the organization launched many instances in the last 24 hours that each ran for less than an hour; otherwise, when the organization is eligible for one, the free trial of the Cloud IDE, Ray clusters, or Functions; otherwise, at most once a day, GPU.ai Storage or GPU.ai Sandboxes when the organization has the product and never used it. Same text as the GPUAI-Hint header. Never on GET /operations/{id} polls, and it never changes the launch.",
             "type": "string"
           },
           "kind": {
@@ -6621,7 +6621,7 @@
             "type": "string"
           },
           "end_reason": {
-            "description": "Why the sandbox ended.",
+            "description": "Why the sandbox ended. trial_mining: a free trial sandbox ran in the crypto mining pattern and was stopped.",
             "enum": [
               "terminated_by_user",
               "idle_timeout",
@@ -6635,6 +6635,7 @@
               "machine_lost",
               "no_capacity",
               "launch_error",
+              "trial_mining",
               null
             ],
             "type": [
@@ -6748,6 +6749,10 @@
               "null"
             ]
           },
+          "trial": {
+            "description": "True when the sandbox runs on the organization's Sandboxes free trial (GET /sandboxes/trial): its GPU time is credited back up to the trial's cap. Omitted otherwise.",
+            "type": "boolean"
+          },
           "warm_start": {
             "description": "True when the sandbox started on a machine that was already running with its image pulled.",
             "type": "boolean"
@@ -6800,10 +6805,11 @@
             "type": "number"
           },
           "mounts": {
-            "description": "Buckets and shared folders to mount. Available when `mounts_available` is true in GET /sandboxes/limits.",
+            "description": "Storage buckets to mount in the sandbox, at most 8. Available when `mounts_available` is true in GET /sandboxes/limits.",
             "items": {
               "$ref": "#/components/schemas/SandboxMount"
             },
+            "maxItems": 8,
             "type": "array"
           },
           "name": {
@@ -7103,7 +7109,7 @@
             "type": "integer"
           },
           "mounts_available": {
-            "description": "Whether buckets and shared folders can be mounted.",
+            "description": "Whether your organization can mount Storage buckets in sandboxes: Storage is on and enabled for it.",
             "type": "boolean"
           },
           "ports_available": {
@@ -7132,9 +7138,11 @@
         "type": "object"
       },
       "SandboxMount": {
+        "description": "A Storage bucket mounted as a folder in the sandbox. What the sandbox writes there is saved in the bucket. The access key behind it is made for this sandbox alone, reaches only this bucket, and is revoked when the sandbox ends. Storage bills the bucket as usual; the mount is free.",
         "properties": {
           "kind": {
-            "description": "A bucket or a shared folder.",
+            "default": "bucket",
+            "description": "Both name a Storage bucket. A shared folder is a bucket mounted as a folder.",
             "enum": [
               "bucket",
               "filesystem"
@@ -7142,21 +7150,23 @@
             "type": "string"
           },
           "name": {
-            "description": "The bucket's or shared folder's name.",
+            "description": "The bucket's name. It must be a bucket of your organization.",
+            "example": "my-data",
             "type": "string"
           },
           "path": {
-            "description": "Where it appears in the sandbox, an absolute path.",
+            "description": "Where the bucket appears in the sandbox: a folder inside /mnt, /data, or /workspace. Defaults to /mnt/storage/ followed by the bucket name. One mount cannot be inside another.",
+            "example": "/mnt/data",
             "type": "string"
           },
           "read_only": {
+            "default": false,
+            "description": "The sandbox can read the bucket but not change it.",
             "type": "boolean"
           }
         },
         "required": [
-          "kind",
-          "name",
-          "path"
+          "name"
         ],
         "type": "object"
       },
@@ -7765,6 +7775,14 @@
             ],
             "type": "string"
           },
+          "unpaid_delete_at": {
+            "description": "When the organization's buckets and every object in them will be deleted if the account balance stays at or below zero until then. Adding funds before this time cancels the deletion. null when no deletion is coming: the balance is above zero, the organization has no buckets, or the deployment sets no deletion period.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "used_bytes": {
             "description": "Bytes stored now, across all buckets, as last measured.",
             "format": "int64",
@@ -7790,6 +7808,7 @@
           "balance_rule",
           "restricted",
           "restricted_reason",
+          "unpaid_delete_at",
           "mount_default_root"
         ],
         "type": "object"
@@ -13267,7 +13286,7 @@
                 "$ref": "#/components/headers/BalanceWarning"
               },
               "GPUAI-Hint": {
-                "description": "Advisory only, and absent on most launches. Sent to point at Jobs (POST /jobs), which start a machine for the work and shut it down a few minutes after it ends, when the request is a one-off batch run (a custom image with a command and auto_terminate_hours) or the organization launched many instances in the last 24 hours that each ran for less than an hour. Otherwise, when the organization is eligible for the free trial of the Cloud IDE (workspaces), Ray clusters, or Functions, it names one of them (Ray clusters first for a launch of two or more GPUs, the Cloud IDE first otherwise). The same text is in the response body's hint field. It never changes the launch.",
+                "description": "Advisory only, and absent on most launches. Sent to point at Jobs (POST /jobs), which start a machine for the work and shut it down a few minutes after it ends, when the request is a one-off batch run (a custom image with a command and auto_terminate_hours) or the organization launched many instances in the last 24 hours that each ran for less than an hour. Otherwise, when the organization is eligible for the free trial of the Cloud IDE (workspaces), Ray clusters, or Functions, it names one of them (Ray clusters first for a launch of two or more GPUs, the Cloud IDE first otherwise). Otherwise, at most once a day, it names GPU.ai Storage or GPU.ai Sandboxes when the organization has the product and never used it. The same text is in the response body's hint field. It never changes the launch.",
                 "schema": {
                   "type": "string"
                 }
@@ -14851,7 +14870,7 @@
         ]
       },
       "post": {
-        "description": "Creates a sandbox: one container with its own GPU machine, for an agent or a program to run commands and code in. Returns at once with status `queued` (waiting for a machine) or `starting` (a warm machine was free); read the sandbox with `wait` until it is `running`. With the default image on a GPU type that has a warm machine free it runs in seconds; otherwise a machine is started for it, which takes the usual launch time. GPU time is billed per second from `billing_started_at` (when a ready machine is assigned) until the sandbox ends, with a minimum charge of `min_billed_seconds` (in the sandbox limits; three minutes by default) for a sandbox that reached running. Returns 422 `validation_failed` for a bad field, 402 `insufficient_balance`, 402 `quota_exceeded` when one of the organization's limits for new machines applies (a spending limit, the hourly spend cap of a new account, or the free credit's one machine at a time), 403 `org_frozen` for a frozen organization, 409 `limit_reached` at the organization's limit of sandboxes at once, and 409 `no_capacity` (with the nearest GPU in stock as `alternative`) when no machine of the GPU type is available. Requires the `instances:write` scope.",
+        "description": "Creates a sandbox: one container with its own GPU machine, for an agent or a program to run commands and code in. Returns at once with status `queued` (waiting for a machine) or `starting` (a warm machine was free); read the sandbox with `wait` until it is `running`. With the default image on a GPU type that has a warm machine free it runs in seconds; otherwise a machine is started for it, which takes the usual launch time. GPU time is billed per second from `billing_started_at` (when a ready machine is assigned) until the sandbox ends, with a minimum charge of `min_billed_seconds` (in the sandbox limits; three minutes by default) for a sandbox that reached running. Returns 422 `validation_failed` for a bad field, 402 `insufficient_balance`, 402 `quota_exceeded` when one of the organization's limits for new machines applies (a spending limit, the hourly spend cap of a new account, or the free credit's one machine at a time), 403 `org_frozen` for a frozen organization, 409 `limit_reached` at the organization's limit of sandboxes at once, and 409 `no_capacity` (with the nearest GPU in stock as `alternative`) when no machine of the GPU type is available. With `mounts`, it returns 422 `mounts_unavailable` when Storage is not enabled for the organization, 422 `validation_failed` for a bucket that is not the organization's or a path that is not allowed, and 403 `storage_restricted` when the account cannot use Storage now. Requires the `instances:write` scope.",
         "operationId": "createSandbox",
         "parameters": [
           {
@@ -14890,8 +14909,7 @@
         "tags": [
           "Sandboxes"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/sandboxes/gpu-types": {
       "get": {
@@ -14919,8 +14937,7 @@
         "tags": [
           "Sandboxes"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/sandboxes/limits": {
       "get": {
@@ -14948,8 +14965,35 @@
         "tags": [
           "Sandboxes"
         ]
-      },
-      "x-dark-launch": true
+      }
+    },
+    "/sandboxes/trial": {
+      "get": {
+        "description": "Reports the Sandboxes free trial for this organization. When the deployment runs one, the GPU time of an organization's first sandboxes is credited back to its balance as it is billed, up to `cap_cents`. The trial covers one sandbox at a time, on one of the cheapest GPU types, for a short lifetime; such a sandbox is marked `trial`. One trial per organization, for organizations that had not used sandboxes before the trial started. `enabled` is false when there is no trial. Requires the `instances:read` scope.",
+        "operationId": "getSandboxTrial",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoftwareTrial"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Whether this organization's first sandboxes are free",
+        "tags": [
+          "Sandboxes"
+        ]
+      }
     },
     "/sandboxes/{id}": {
       "delete": {
@@ -15027,8 +15071,7 @@
             "type": "string"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
     },
     "/sandboxes/{id}/exec": {
       "parameters": [
@@ -15083,8 +15126,7 @@
         "tags": [
           "Sandboxes"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/sandboxes/{id}/execs": {
       "get": {
@@ -15136,8 +15178,7 @@
             "type": "string"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
     },
     "/sandboxes/{id}/execs/{exec_id}": {
       "get": {
@@ -15199,8 +15240,7 @@
             "type": "string"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
     },
     "/sandboxes/{id}/execs/{exec_id}/cancel": {
       "parameters": [
@@ -15250,8 +15290,7 @@
         "tags": [
           "Sandboxes"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/sandboxes/{id}/execs/{exec_id}/output": {
       "get": {
@@ -15323,8 +15362,7 @@
             "type": "string"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
     },
     "/sandboxes/{id}/files": {
       "get": {
@@ -15374,8 +15412,7 @@
             "type": "string"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
     },
     "/sandboxes/{id}/files/content": {
       "get": {
@@ -15462,8 +15499,7 @@
         "tags": [
           "Sandboxes"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/sandboxes/{id}/ports": {
       "get": {
@@ -15539,8 +15575,7 @@
         "tags": [
           "Sandboxes"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/sandboxes/{id}/ports/{port}": {
       "delete": {
@@ -15584,8 +15619,7 @@
             "type": "integer"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
     },
     "/secrets": {
       "get": {
@@ -15947,7 +15981,7 @@
     },
     "/storage": {
       "get": {
-        "description": "Returns what S3 tools need to reach the organization's buckets (the endpoint URL and the region to sign with), the price per GB month, per GB of data transfer out, and per 1,000 requests, the account limit and how much of it is used, and whether storage is restricted for the account right now (`restricted`, with `restricted_reason` `balance` or `limit`). Every Storage route returns 404 where Storage is not enabled for the deployment or the account, the same 404 as a path that does not exist. Requires the `storage:read` scope.",
+        "description": "Returns what S3 tools need to reach the organization's buckets (the endpoint URL and the region to sign with), the price per GB month, per GB of data transfer out, and per 1,000 requests, the account limit and how much of it is used, and whether storage is restricted for the account right now (`restricted`, with `restricted_reason` `balance` or `limit`), and when the buckets of an account that stays at or below a zero balance will be deleted (`unpaid_delete_at`). Every Storage route returns 404 where Storage is not enabled for the deployment or the account, the same 404 as a path that does not exist. Requires the `storage:read` scope.",
         "operationId": "getStorage",
         "responses": {
           "200": {
@@ -15980,8 +16014,7 @@
         "tags": [
           "Storage"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/storage/buckets": {
       "get": {
@@ -16020,7 +16053,7 @@
         ]
       },
       "post": {
-        "description": "Creates a bucket. The name is 3 to 63 characters of lowercase letters, digits, and hyphens, starting and ending with a letter or a digit, with no dots, no two hyphens in a row, and no `xn-` prefix. Bucket names are shared by all accounts. Returns 422 `storage_invalid_name` for a bad name, 409 `storage_bucket_exists` when any account already has a bucket of that name, 409 `storage_bucket_limit` at the organization's maximum number of buckets (`max_buckets` of GET /storage), and 403 `storage_restricted` while the account balance is at or below zero, unless `balance_rule` is `none`, or when the account has never added funds (a card payment, an auto top up, or a crypto deposit; signup and promotional credit does not count). Requires the `storage:write` scope.",
+        "description": "Creates a bucket. The name is 3 to 63 characters of lowercase letters, digits, and hyphens, starting and ending with a letter or a digit, with no dots, no two hyphens in a row, and no `xn-` prefix. Bucket names are shared by all accounts. Returns 422 `storage_invalid_name` for a bad name, 409 `storage_bucket_exists` when any account already has a bucket of that name, 409 `storage_bucket_limit` at the organization's maximum number of buckets (`max_buckets` of GET /storage), and 403 `storage_restricted` while the account balance is at or below zero, unless `balance_rule` is `none`. Any positive balance opens Storage, whatever funded it: a card, a crypto deposit, or credit. Requires the `storage:write` scope.",
         "operationId": "createStorageBucket",
         "requestBody": {
           "content": {
@@ -16069,8 +16102,7 @@
         "tags": [
           "Storage"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/storage/buckets/{name}": {
       "delete": {
@@ -16173,8 +16205,7 @@
             "type": "string"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
     },
     "/storage/buckets/{name}/share": {
       "parameters": [
@@ -16189,7 +16220,7 @@
         }
       ],
       "post": {
-        "description": "Returns a link that downloads one object without an access key and stops working after `expires_in` seconds (one hour by default, 7 days at most). Anyone with the link can download that object until then. The object is not checked: a link for a key that does not exist is returned and answers 404 when opened. Returns 404 `storage_bucket_not_found` when the bucket does not exist and 422 `validation_failed` for a missing `key` or an `expires_in` out of range. Requires the `storage:write` scope.",
+        "description": "Returns a link that downloads one object without an access key and stops working after `expires_in` seconds (one hour by default, 7 days at most). Anyone with the link can download that object until then. The object is not checked: a link for a key that does not exist is returned and answers 404 when opened. Returns 404 `storage_bucket_not_found` when the bucket does not exist, 422 `validation_failed` for a missing `key` or an `expires_in` out of range, and 403 `storage_restricted` when the account has never made a card or crypto deposit. Share links need one. Requires the `storage:write` scope.",
         "operationId": "shareStorageObject",
         "requestBody": {
           "content": {
@@ -16235,8 +16266,7 @@
         "tags": [
           "Storage"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/storage/keys": {
       "get": {
@@ -16275,7 +16305,7 @@
         ]
       },
       "post": {
-        "description": "Creates an S3 access key limited to the named `buckets`, or to every bucket of the organization with `all_buckets` (including buckets created later). `permission` is `read_only` (list and download) or `read_write` (also upload and delete). Give `buckets` or `all_buckets`, not both. `name` is required and at most 80 characters. `expires_in` makes the key stop working after that many seconds (at most 10 years). The response is the only one that carries `secret_access_key`: store it then, because it cannot be read again. It is sent with `Cache-Control: no-store`. Returns 422 `validation_failed` for a bad field, 404 `storage_bucket_not_found` when a named bucket does not exist, 403 `storage_admin_required` when `all_buckets` is asked for by someone who is not an organization admin, and 403 `storage_restricted` when the account has never added funds. Requires the `storage:write` scope.",
+        "description": "Creates an S3 access key limited to the named `buckets`, or to every bucket of the organization with `all_buckets` (including buckets created later). `permission` is `read_only` (list and download) or `read_write` (also upload and delete). Give `buckets` or `all_buckets`, not both. `name` is required and at most 80 characters. `expires_in` makes the key stop working after that many seconds (at most 10 years). The response is the only one that carries `secret_access_key`: store it then, because it cannot be read again. It is sent with `Cache-Control: no-store`. Returns 422 `validation_failed` for a bad field, 404 `storage_bucket_not_found` when a named bucket does not exist, 403 `storage_admin_required` when `all_buckets` is asked for by someone who is not an organization admin. Requires the `storage:write` scope.",
         "operationId": "createStorageKey",
         "requestBody": {
           "content": {
@@ -16321,8 +16351,7 @@
         "tags": [
           "Storage"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/storage/keys/{id}": {
       "delete": {
@@ -16364,8 +16393,7 @@
             "type": "string"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
     },
     "/storage/mount-script": {
       "get": {
@@ -16397,8 +16425,7 @@
         "tags": [
           "Storage"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/storage/mounts": {
       "get": {
@@ -16483,8 +16510,7 @@
         "tags": [
           "Storage"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/storage/mounts/{id}": {
       "delete": {
@@ -16526,8 +16552,35 @@
             "type": "string"
           }
         }
-      ],
-      "x-dark-launch": true
+      ]
+    },
+    "/storage/trial": {
+      "get": {
+        "description": "Reports the Storage free trial for this organization. When the deployment runs one, what an organization's first buckets are charged (storage, requests and data transfer out) is credited back to its balance as it is charged, up to `cap_cents`. Share links still need a card or crypto deposit. One trial per organization, for organizations that had no bucket before the trial started. `enabled` is false when there is no trial. Requires the `storage:read` scope.",
+        "operationId": "getStorageTrial",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoftwareTrial"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "summary": "Whether this organization's first storage is free",
+        "tags": [
+          "Storage"
+        ]
+      }
     },
     "/storage/usage": {
       "get": {
@@ -16580,8 +16633,7 @@
         "tags": [
           "Storage"
         ]
-      },
-      "x-dark-launch": true
+      }
     },
     "/templates": {
       "get": {
